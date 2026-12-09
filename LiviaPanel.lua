@@ -1,5 +1,5 @@
 --[[
-    Livia Panel v3.6
+    Livia Panel v3.7
     Speed | Jump | Fly | Fullbright | Flashlight | No Clip
     Touch-first utility panel.
 ]]
@@ -507,19 +507,19 @@ end
 
 local Main = Instance.new("Frame", sg)
 local initialViewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 600)
-local panelWidth = math.clamp(initialViewport.X * 0.40, 210, 290)
-local panelHeight = math.clamp(initialViewport.Y * 0.58, 230, 370)
+local panelWidth = math.clamp(initialViewport.X * 0.46, 160, 200)
+local panelHeight = math.clamp(initialViewport.Y * 0.30, 180, 240)
 Main.Size = UDim2.fromOffset(panelWidth, panelHeight)
 Main.AnchorPoint = Vector2.new(0.5, 0.5)
 Main.Position = UDim2.fromScale(0.5, 0.5)
 Main.BackgroundColor3 = T.BG
 Main.BorderSizePixel = 0
 Main.ClipsDescendants = true
-corner(Main, 12)
+corner(Main, 10)
 stroke(Main)
 
 local Header = Instance.new("Frame", Main)
-Header.Size = UDim2.new(1, 0, 0, 46)
+Header.Size = UDim2.new(1, 0, 0, 36)
 Header.BackgroundColor3 = T.Panel
 Header.BorderSizePixel = 0
 corner(Header, 12)
@@ -545,8 +545,8 @@ line.BackgroundColor3 = T.Accent
 line.BorderSizePixel = 0
 
 local Logo = Instance.new("Frame", Header)
-Logo.Size = UDim2.new(0, 30, 0, 30)
-Logo.Position = UDim2.new(0, 9, 0, 8)
+Logo.Size = UDim2.new(0, 22, 0, 22)
+Logo.Position = UDim2.new(0, 7, 0, 7)
 Logo.BackgroundColor3 = T.Accent
 Logo.BorderSizePixel = 0
 corner(Logo, 11)
@@ -559,37 +559,37 @@ LogoText.Size = UDim2.new(1, 0, 1, 0)
 LogoText.BackgroundTransparency = 1
 LogoText.Text = "L"
 LogoText.Font = Enum.Font.GothamBlack
-LogoText.TextSize = 18
+LogoText.TextSize = 14
 LogoText.TextColor3 = T.Text
 
 local Title = Instance.new("TextLabel", Header)
-Title.Size = UDim2.new(1, -112, 0, 20)
-Title.Position = UDim2.new(0, 46, 0, 5)
+Title.Size = UDim2.new(1, -86, 0, 16)
+Title.Position = UDim2.new(0, 35, 0, 3)
 Title.BackgroundTransparency = 1
 Title.Text = "LIVIA PANEL"
 Title.Font = Enum.Font.GothamBold
-Title.TextSize = 12
+Title.TextSize = 10
 Title.TextColor3 = T.Text
 Title.TextXAlignment = Enum.TextXAlignment.Left
 
 local Subtitle = Instance.new("TextLabel", Header)
-Subtitle.Size = UDim2.new(1, -112, 0, 12)
-Subtitle.Position = UDim2.new(0, 46, 0, 26)
+Subtitle.Size = UDim2.new(1, -86, 0, 9)
+Subtitle.Position = UDim2.new(0, 35, 0, 20)
 Subtitle.BackgroundTransparency = 1
-Subtitle.Text = "MOVEMENT & VISUAL CONTROLS  •  V3.6"
+Subtitle.Text = "MOVEMENT & VISUAL CONTROLS  •  V3.7"
 Subtitle.Font = Enum.Font.GothamMedium
-Subtitle.TextSize = 7
+Subtitle.TextSize = 6
 Subtitle.TextColor3 = T.Muted
 Subtitle.TextXAlignment = Enum.TextXAlignment.Left
 
 local function headBtn(x, txt, col)
     local b = Instance.new("TextButton", Header)
-    b.Size = UDim2.new(0, 24, 0, 24)
-    b.Position = UDim2.new(1, x + 1, 0.5, -12)
+    b.Size = UDim2.new(0, 20, 0, 20)
+    b.Position = UDim2.new(1, x, 0.5, -10)
     b.BackgroundColor3 = col
     b.Text = txt
     b.Font = Enum.Font.GothamBold
-    b.TextSize = 16
+    b.TextSize = 14
     b.TextColor3 = T.Text
     b.AutoButtonColor = false
     corner(b, 8)
@@ -599,12 +599,13 @@ local CloseBtn = headBtn(-32, "×", T.Red)
 local MinBtn = headBtn(-62, "−", T.Input)
 
 local OpenBtn = Instance.new("TextButton", sg)
-OpenBtn.Size = UDim2.new(0, 34, 0, 34)
-OpenBtn.AnchorPoint = Vector2.new(0.5, 0)\nOpenBtn.Position = UDim2.new(0.5, 0, 0, 10)
+OpenBtn.Size = UDim2.new(0, 28, 0, 28)
+OpenBtn.AnchorPoint = Vector2.new(0.5, 0)
+OpenBtn.Position = UDim2.new(0.5, 0, 0, 8)
 OpenBtn.BackgroundColor3 = T.Accent
 OpenBtn.Text = "L"
 OpenBtn.Font = Enum.Font.GothamBold
-OpenBtn.TextSize = 17
+OpenBtn.TextSize = 14
 OpenBtn.TextColor3 = T.Text
 OpenBtn.AutoButtonColor = false
 OpenBtn.Visible = false
@@ -615,8 +616,8 @@ bindDrag(OpenBtn, OpenBtn, function() Main.Visible = true OpenBtn.Visible = fals
 bindDrag(CloseBtn, Main, function() cleanup() end)
 
 local Body = Instance.new("ScrollingFrame", Main)
-Body.Size = UDim2.new(1, 0, 1, -46)
-Body.Position = UDim2.new(0, 0, 0, 46)
+Body.Size = UDim2.new(1, 0, 1, -36)
+Body.Position = UDim2.new(0, 0, 0, 36)
 Body.BackgroundTransparency = 1
 Body.BorderSizePixel = 0
 Body.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -626,42 +627,42 @@ Body.ScrollBarThickness = 2
 Body.ScrollBarImageColor3 = T.Accent
 Body.Active = true
 local pad = Instance.new("UIPadding", Body)
-pad.PaddingTop = UDim.new(0, 8)
-pad.PaddingBottom = UDim.new(0, 8)
-pad.PaddingLeft = UDim.new(0, 8)
-pad.PaddingRight = UDim.new(0, 8)
+pad.PaddingTop = UDim.new(0, 5)
+pad.PaddingBottom = UDim.new(0, 5)
+pad.PaddingLeft = UDim.new(0, 6)
+pad.PaddingRight = UDim.new(0, 6)
 local list = Instance.new("UIListLayout", Body)
-list.Padding = UDim.new(0, 6)
+list.Padding = UDim.new(0, 3)
 list.SortOrder = Enum.SortOrder.LayoutOrder
 
 local function createRow(label, key, hasValue)
     local row = Instance.new("Frame", Body)
-    row.Size = UDim2.new(1, 0, 0, 38)
+    row.Size = UDim2.new(1, 0, 0, 29)
     row.BackgroundColor3 = T.Card
     row.ClipsDescendants = true
-    corner(row, 10)
+    corner(row, 8)
     stroke(row)
 
     local lb = Instance.new("TextLabel", row)
-    lb.Size = UDim2.new(1, hasValue and -112 or -68, 1, 0)
-    lb.Position = UDim2.new(0, 12, 0, 0)
+    lb.Size = UDim2.new(1, hasValue and -100 or -56, 1, 0)
+    lb.Position = UDim2.new(0, 8, 0, 0)
     lb.BackgroundTransparency = 1
     lb.Text = label
     lb.Font = Enum.Font.GothamBold
-    lb.TextSize = 11
+    lb.TextSize = 9
     lb.TextColor3 = T.Text
     lb.TextXAlignment = Enum.TextXAlignment.Left
     lb.TextYAlignment = Enum.TextYAlignment.Center
 
     if hasValue then
         local box = Instance.new("TextBox", row)
-        box.Size = UDim2.new(0, 42, 0, 26)
-        box.Position = UDim2.new(1, -104, 0.5, -13)
+        box.Size = UDim2.new(0, 34, 0, 20)
+        box.Position = UDim2.new(1, -88, 0.5, -10)
         box.BackgroundColor3 = T.Input
         local valueKey = key == "Flashlight" and "FlashlightBrightness" or key
         box.Text = tostring(V[valueKey])
         box.Font = Enum.Font.GothamBold
-        box.TextSize = 11
+        box.TextSize = 9
         box.TextColor3 = T.Text
         box.ClearTextOnFocus = false
         corner(box, 9)
@@ -685,12 +686,12 @@ local function createRow(label, key, hasValue)
     end
 
     local btn = Instance.new("TextButton", row)
-    btn.Size = UDim2.new(0, 50, 0, 26)
-    btn.Position = UDim2.new(1, -58, 0.5, -13)
+    btn.Size = UDim2.new(0, 42, 0, 20)
+    btn.Position = UDim2.new(1, -48, 0.5, -10)
     btn.BackgroundColor3 = T.Off
     btn.Text = "OFF"
     btn.Font = Enum.Font.GothamBold
-    btn.TextSize = 9
+    btn.TextSize = 8
     btn.TextColor3 = T.Text
     btn.AutoButtonColor = false
     corner(btn, 9)
