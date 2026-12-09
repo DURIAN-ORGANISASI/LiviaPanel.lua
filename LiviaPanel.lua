@@ -1,6 +1,6 @@
 --[[
-    Livia Panel v3.8
-    Speed | Jump | Fly | Fullbright | Flashlight | No Clip
+    Livia Panel v3.9
+    Speed | Jump | Fly | Fullbright | Flashlight | No Clip | ESP | Ghost
     Touch-first utility panel.
 ]]
 
@@ -61,6 +61,7 @@ end
 local S = {
     Speed = false, Jump = false, Fly = false,
     Fullbright = false, Flashlight = false, NoClip = false,
+    ESP = false, Ghost = false,
 }
 local V = {
     Speed = 20, Jump = 100, Fly = 20,
@@ -97,6 +98,11 @@ local noclipCache = setmetatable({}, {__mode = "k"})
 local movementOriginals = setmetatable({}, {__mode = "k"})
 local flashlight
 local flashlightPart
+local espHighlights = {}
+local ghostOriginals = setmetatable({}, {__mode = "k"})
+local ghostHighlight
+local ghostPhase = 0
+local espScanElapsed = 0
 local flashlightUpdateConn
 local fullbrightOriginal
 local function getChar()
@@ -134,6 +140,91 @@ local function applyFlyPose()
         if motor:IsA("Motor6D") and pose[motor.Name] then
             if flyMotors[motor] == nil then flyMotors[motor] = motor.Transform end
             motor.Transform = pose[motor.Name]
+        end
+    end
+end
+
+local function clearESP()
+    for model, highlight in pairs(espHighlights) do
+        if highlight then pcall(function() highlight:Destroy() end) end
+        espHighlights[model] = nil
+    end
+end
+
+local function scanESP()
+    if not S.ESP then return end
+    local localChar = LP.Character
+    local seen = {}
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("Model") and obj ~= localChar then
+            local hum = obj:FindFirstChildOfClass("Humanoid")
+            if hum and hum.Health > 0 then
+                seen[obj] = true
+                if not espHighlights[obj] then
+                    local h = Instance.new("Highlight")
+                    h.Name = "LiviaESP"
+                    h.Adornee = obj
+                    h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                    h.FillTransparency = 1
+                    h.OutlineColor = Color3.fromRGB(255, 45, 45)
+                    h.OutlineTransparency = 0
+                    h.Parent = sg or workspace
+                    espHighlights[obj] = h
+                end
+            end
+        end
+    end
+    for model, h in pairs(espHighlights) do
+        if not seen[model] or not model.Parent then
+            if h then h:Destroy() end
+            espHighlights[model] = nil
+        end
+    end
+end
+
+local function setESP(state)
+    if state then
+        scanESP()
+    else
+        clearESP()
+    end
+end
+
+local function restoreGhost()
+    for part, original in pairs(ghostOriginals) do
+        if part and part.Parent then
+            pcall(function() part.LocalTransparencyModifier = original end)
+        end
+        ghostOriginals[part] = nil
+    end
+    if ghostHighlight then ghostHighlight:Destroy() ghostHighlight = nil end
+end
+
+local function setGhost(state)
+    if not state then
+        restoreGhost()
+        return
+    end
+    local char = LP.Character
+    if not char then return end
+    if not ghostHighlight or ghostHighlight.Adornee ~= char then
+        if ghostHighlight then ghostHighlight:Destroy() end
+        ghostHighlight = Instance.new("Highlight")
+        ghostHighlight.Name = "LiviaGhostSilhouette"
+        ghostHighlight.Adornee = char
+        ghostHighlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        ghostHighlight.FillColor = Color3.fromRGB(190, 205, 235)
+        ghostHighlight.OutlineColor = Color3.fromRGB(220, 230, 255)
+        ghostHighlight.FillTransparency = 0.68
+        ghostHighlight.OutlineTransparency = 0.28
+        ghostHighlight.Parent = sg or workspace
+    end
+    for _, part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+            if ghostOriginals[part] == nil then
+                ghostOriginals[part] = part.LocalTransparencyModifier
+            end
+            part.LocalTransparencyModifier = 0.42
         end
     end
 end
@@ -369,6 +460,10 @@ local function applyChange(key, state)
         setFullbright(state)
     elseif key == "Flashlight" then
         setFlashlight(state)
+    elseif key == "ESP" then
+        setESP(state)
+    elseif key == "Ghost" then
+        setGhost(state)
     end
 end
 
@@ -406,6 +501,17 @@ conns[#conns + 1] = RunService.Heartbeat:Connect(function()
     -- Saved originals are captured only on the first enable and remain intact until disable.
     if S.Speed then applyMovement("Speed", true) end
     if S.Jump then applyMovement("Jump", true) end
+    if S.Ghost then
+        ghostPhase += 0.035
+        setGhost(true)
+    end
+    if S.ESP then
+        espScanElapsed += 0.5
+        if espScanElapsed >= 0.5 then
+            espScanElapsed = 0
+            scanESP()
+        end
+    end
 
     if S.Fly then
         local cam = workspace.CurrentCamera
@@ -458,6 +564,7 @@ conns[#conns + 1] = LP.CharacterAdded:Connect(function()
         if not hum then return end
         if S.Speed then applyMovement("Speed", true) end
         if S.Jump then applyMovement("Jump", true) end
+        if S.Ghost then setGhost(true) end
     end)
 end)
 
@@ -539,7 +646,7 @@ end
 
 local Main = Instance.new("Frame", sg)
 local initialViewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 600)
-local FEATURE_COUNT = 6
+local FEATURE_COUNT = 8
 local ROW_HEIGHT = 27
 local ROW_GAP = 3
 local BODY_PADDING = 8
@@ -613,7 +720,7 @@ local Subtitle = Instance.new("TextLabel", Header)
 Subtitle.Size = UDim2.new(1, -86, 0, 9)
 Subtitle.Position = UDim2.new(0, 35, 0, 20)
 Subtitle.BackgroundTransparency = 1
-Subtitle.Text = "MOVEMENT & VISUAL CONTROLS  •  V3.8"
+Subtitle.Text = "MOVEMENT & VISUAL CONTROLS  •  V3.9"
 Subtitle.Font = Enum.Font.GothamMedium
 Subtitle.TextSize = 6
 Subtitle.TextColor3 = T.Muted
@@ -741,6 +848,8 @@ createRow("FLY", "Fly", true)
 createRow("FULLBRIGHT", "Fullbright", true)
 createRow("FLASHLIGHT", "Flashlight", true)
 createRow("NO CLIP", "NoClip", false)
+createRow("ESP", "ESP", false)
+createRow("GHOST", "Ghost", false)
 
 -- ==========================================
 -- CLEANUP
@@ -751,6 +860,8 @@ cleanup = function()
     end
     for _, c in ipairs(conns) do c:Disconnect() end
     conns = {}
+    clearESP()
+    restoreGhost()
     if sg then sg:Destroy() end
 end
 _G.LiviaCleanup = cleanup
