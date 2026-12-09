@@ -220,12 +220,15 @@ local function setGhost(state)
         ghostHighlight.OutlineTransparency = 0.28
         ghostHighlight.Parent = sg or workspace
     end
+    local fade = 0.42 + 0.13 * (0.5 + 0.5 * math.sin(ghostPhase))
+    ghostHighlight.FillTransparency = 0.62 + fade * 0.35
+    ghostHighlight.OutlineTransparency = 0.18 + fade * 0.35
     for _, part in ipairs(char:GetDescendants()) do
         if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
             if ghostOriginals[part] == nil then
                 ghostOriginals[part] = part.LocalTransparencyModifier
             end
-            part.LocalTransparencyModifier = 0.42
+            part.LocalTransparencyModifier = fade
         end
     end
 end
