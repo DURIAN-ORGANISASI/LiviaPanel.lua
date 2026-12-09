@@ -1,8 +1,14 @@
 --[[
-    Livia Panel v3.4
+    Livia Panel v3.5
     Speed | Jump | Fly | Fullbright | Flashlight | No Clip
     Touch-first utility panel.
 ]]
+
+-- Wait until the Roblox client is ready before touching PlayerGui/camera.
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+task.wait(1)
 
 local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
@@ -15,8 +21,8 @@ local LP = Players.LocalPlayer or Players.PlayerAdded:Wait()
 
 if _G.LiviaCleanup then pcall(_G.LiviaCleanup) end
 
--- Different Delta builds expose different GUI containers. Try each supported
--- parent in order instead of assuming gethui() or CoreGui is writable.
+-- Delta on mobile is generally most reliable when the ScreenGui is
+-- parented to the local PlayerGui. Keep executor GUI containers as fallbacks.
 local guiParents = {}
 local function addGuiParent(parent)
     if parent then
@@ -27,16 +33,19 @@ local function addGuiParent(parent)
     end
 end
 
+local playerGui = LP:FindFirstChildOfClass("PlayerGui")
+if not playerGui then
+    local ok, result = pcall(function()
+        return LP:WaitForChild("PlayerGui", 15)
+    end)
+    if ok then playerGui = result end
+end
+addGuiParent(playerGui)
+
 if type(gethui) == "function" then
     local ok, hiddenGui = pcall(gethui)
     if ok then addGuiParent(hiddenGui) end
 end
-
-local playerGui = LP:FindFirstChildOfClass("PlayerGui")
-if not playerGui then
-    pcall(function() playerGui = LP:WaitForChild("PlayerGui", 10) end)
-end
-addGuiParent(playerGui)
 addGuiParent(CoreGui)
 
 for _, parent in ipairs(guiParents) do
@@ -476,6 +485,9 @@ local cleanup
 local sg = Instance.new("ScreenGui")
 sg.Name = "LiviaPanel"
 sg.ResetOnSpawn = false
+sg.Enabled = true
+sg.IgnoreGuiInset = true
+sg.DisplayOrder = 999999
 sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 local guiAttached = false
@@ -564,7 +576,7 @@ local Subtitle = Instance.new("TextLabel", Header)
 Subtitle.Size = UDim2.new(1, -142, 0, 13)
 Subtitle.Position = UDim2.new(0, 54, 0, 31)
 Subtitle.BackgroundTransparency = 1
-Subtitle.Text = "MOVEMENT & VISUAL CONTROLS  •  V3.4"
+Subtitle.Text = "MOVEMENT & VISUAL CONTROLS  •  V3.5"
 Subtitle.Font = Enum.Font.GothamMedium
 Subtitle.TextSize = 8
 Subtitle.TextColor3 = T.Muted
