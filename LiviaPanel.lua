@@ -1,5 +1,5 @@
 --[[
-    Livia Panel v3.7
+    Livia Panel v3.8
     Speed | Jump | Fly | Fullbright | Flashlight | No Clip
     Touch-first utility panel.
 ]]
@@ -90,6 +90,9 @@ local function stroke(o) local s = Instance.new("UIStroke", o) s.Color = T.Strok
 -- ==========================================
 local conns = {}
 local bv, bg
+local flyMotors = {}
+local flyRenderBound = false
+local FLY_RENDER_NAME = "LiviaPanel_FlyPose"
 local noclipCache = setmetatable({}, {__mode = "k"})
 local movementOriginals = setmetatable({}, {__mode = "k"})
 local flashlight
@@ -106,8 +109,33 @@ end
 local function stopFly()
     if bv then bv:Destroy() bv = nil end
     if bg then bg:Destroy() bg = nil end
+    if flyRenderBound then
+        pcall(function() RunService:UnbindFromRenderStep(FLY_RENDER_NAME) end)
+        flyRenderBound = false
+    end
+    for motor, original in pairs(flyMotors) do
+        if motor and motor.Parent then motor.Transform = original end
+    end
+    flyMotors = {}
     local _, hum = getChar()
-    if hum then hum.PlatformStand = false end
+    if hum then hum.PlatformStand = false hum.AutoRotate = true end
+end
+
+local function applyFlyPose()
+    local char = LP.Character
+    if not char then return end
+    local pose = {
+        RightShoulder = CFrame.Angles(math.rad(-65), 0, math.rad(18)),
+        LeftShoulder = CFrame.Angles(math.rad(-65), 0, math.rad(-18)),
+        RightHip = CFrame.Angles(math.rad(28), 0, 0),
+        LeftHip = CFrame.Angles(math.rad(28), 0, 0),
+    }
+    for _, motor in ipairs(char:GetDescendants()) do
+        if motor:IsA("Motor6D") and pose[motor.Name] then
+            if flyMotors[motor] == nil then flyMotors[motor] = motor.Transform end
+            motor.Transform = pose[motor.Name]
+        end
+    end
 end
 
 local function restoreNoClip()
@@ -345,18 +373,16 @@ local function applyChange(key, state)
 end
 
 local function getFlyInput(hum, camera)
-    -- Humanoid.MoveDirection supports the default mobile thumbstick.
+    -- Read the default mobile thumbstick and project its direction onto
+    -- the camera's full 3D axes so looking up/down changes flight direction.
     local move = hum.MoveDirection
     if move.Magnitude < 0.05 then
-        -- PlatformStand can suppress normal humanoid movement on some games.
-        -- Read keyboard input directly as a fallback for desktop controls.
         local look = camera.CFrame.LookVector
         local right = camera.CFrame.RightVector
         local forwardFlat = Vector3.new(look.X, 0, look.Z)
         local rightFlat = Vector3.new(right.X, 0, right.Z)
         if forwardFlat.Magnitude > 0 then forwardFlat = forwardFlat.Unit end
         if rightFlat.Magnitude > 0 then rightFlat = rightFlat.Unit end
-
         local keyboard = Vector3.zero
         if UIS:IsKeyDown(Enum.KeyCode.W) or UIS:IsKeyDown(Enum.KeyCode.Up) then keyboard += forwardFlat end
         if UIS:IsKeyDown(Enum.KeyCode.S) or UIS:IsKeyDown(Enum.KeyCode.Down) then keyboard -= forwardFlat end
@@ -364,11 +390,12 @@ local function getFlyInput(hum, camera)
         if UIS:IsKeyDown(Enum.KeyCode.A) or UIS:IsKeyDown(Enum.KeyCode.Left) then keyboard -= rightFlat end
         if keyboard.Magnitude > 0 then move = keyboard.Unit end
     end
-
-    local vertical = 0
-    if UIS:IsKeyDown(Enum.KeyCode.Space) or hum.Jump then vertical += 1 end
-    if UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.C) then vertical -= 1 end
-    return move, math.clamp(vertical, -1, 1)
+    if move.Magnitude < 0.05 then return Vector3.zero end
+    local localMove = camera.CFrame:VectorToObjectSpace(move)
+    local cameraMove = camera.CFrame.RightVector * localMove.X
+        + camera.CFrame.LookVector * -localMove.Z
+    if cameraMove.Magnitude > 1 then cameraMove = cameraMove.Unit end
+    return cameraMove
 end
 
 conns[#conns + 1] = RunService.Heartbeat:Connect(function()
@@ -393,15 +420,20 @@ conns[#conns + 1] = RunService.Heartbeat:Connect(function()
             bg.P = 9e4
             bg.Parent = hrp
         end
-        hum.PlatformStand = true
+        -- Keep PlatformStand off so the mobile thumbstick remains active.
+        hum.PlatformStand = false
+        hum.AutoRotate = false
         local look = cam.CFrame.LookVector
         local flat = Vector3.new(look.X, 0, look.Z)
-        if flat.Magnitude > 0 then
-            flat = flat.Unit
-            bg.CFrame = CFrame.lookAt(hrp.Position, hrp.Position + flat)
+        if flat.Magnitude > 0.01 then bg.CFrame = CFrame.lookAt(hrp.Position, hrp.Position + flat.Unit) end
+        local moveDir = getFlyInput(hum, cam)
+        bv.Velocity = moveDir * V.Fly
+        if not flyRenderBound then
+            RunService:BindToRenderStep(FLY_RENDER_NAME, Enum.RenderPriority.Character.Value + 1, function()
+                if S.Fly then applyFlyPose() end
+            end)
+            flyRenderBound = true
         end
-        local moveDir, vertical = getFlyInput(hum, cam)
-        bv.Velocity = moveDir * V.Fly + Vector3.new(0, vertical * V.Fly, 0)
     end
 
 end)
@@ -507,8 +539,13 @@ end
 
 local Main = Instance.new("Frame", sg)
 local initialViewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 600)
-local panelWidth = math.clamp(initialViewport.X * 0.46, 160, 200)
-local panelHeight = math.clamp(initialViewport.Y * 0.30, 180, 240)
+local FEATURE_COUNT = 6
+local ROW_HEIGHT = 27
+local ROW_GAP = 3
+local BODY_PADDING = 8
+local HEADER_HEIGHT = 34
+local panelWidth = math.clamp(initialViewport.X * 0.19, 210, 240)
+local panelHeight = HEADER_HEIGHT + BODY_PADDING * 2 + FEATURE_COUNT * ROW_HEIGHT + (FEATURE_COUNT - 1) * ROW_GAP
 Main.Size = UDim2.fromOffset(panelWidth, panelHeight)
 Main.AnchorPoint = Vector2.new(0.5, 0.5)
 Main.Position = UDim2.fromScale(0.5, 0.5)
@@ -519,7 +556,7 @@ corner(Main, 10)
 stroke(Main)
 
 local Header = Instance.new("Frame", Main)
-Header.Size = UDim2.new(1, 0, 0, 36)
+Header.Size = UDim2.new(1, 0, 0, HEADER_HEIGHT)
 Header.BackgroundColor3 = T.Panel
 Header.BorderSizePixel = 0
 corner(Header, 12)
@@ -576,7 +613,7 @@ local Subtitle = Instance.new("TextLabel", Header)
 Subtitle.Size = UDim2.new(1, -86, 0, 9)
 Subtitle.Position = UDim2.new(0, 35, 0, 20)
 Subtitle.BackgroundTransparency = 1
-Subtitle.Text = "MOVEMENT & VISUAL CONTROLS  •  V3.7"
+Subtitle.Text = "MOVEMENT & VISUAL CONTROLS  •  V3.8"
 Subtitle.Font = Enum.Font.GothamMedium
 Subtitle.TextSize = 6
 Subtitle.TextColor3 = T.Muted
@@ -615,29 +652,23 @@ bindDrag(MinBtn, Main, function() Main.Visible = false OpenBtn.Visible = true en
 bindDrag(OpenBtn, OpenBtn, function() Main.Visible = true OpenBtn.Visible = false end)
 bindDrag(CloseBtn, Main, function() cleanup() end)
 
-local Body = Instance.new("ScrollingFrame", Main)
-Body.Size = UDim2.new(1, 0, 1, -36)
-Body.Position = UDim2.new(0, 0, 0, 36)
+local Body = Instance.new("Frame", Main)
+Body.Size = UDim2.new(1, 0, 1, -HEADER_HEIGHT)
+Body.Position = UDim2.new(0, 0, 0, HEADER_HEIGHT)
 Body.BackgroundTransparency = 1
 Body.BorderSizePixel = 0
-Body.CanvasSize = UDim2.new(0, 0, 0, 0)
-Body.AutomaticCanvasSize = Enum.AutomaticSize.Y
-Body.ScrollingDirection = Enum.ScrollingDirection.Y
-Body.ScrollBarThickness = 2
-Body.ScrollBarImageColor3 = T.Accent
-Body.Active = true
 local pad = Instance.new("UIPadding", Body)
-pad.PaddingTop = UDim.new(0, 5)
-pad.PaddingBottom = UDim.new(0, 5)
+pad.PaddingTop = UDim.new(0, BODY_PADDING)
+pad.PaddingBottom = UDim.new(0, BODY_PADDING)
 pad.PaddingLeft = UDim.new(0, 6)
 pad.PaddingRight = UDim.new(0, 6)
 local list = Instance.new("UIListLayout", Body)
-list.Padding = UDim.new(0, 3)
+list.Padding = UDim.new(0, ROW_GAP)
 list.SortOrder = Enum.SortOrder.LayoutOrder
 
 local function createRow(label, key, hasValue)
     local row = Instance.new("Frame", Body)
-    row.Size = UDim2.new(1, 0, 0, 29)
+    row.Size = UDim2.new(1, 0, 0, ROW_HEIGHT)
     row.BackgroundColor3 = T.Card
     row.ClipsDescendants = true
     corner(row, 8)
