@@ -1,5 +1,5 @@
 --[[
-    Livia Panel v3.1
+    Livia Panel v3.3
     Speed | Jump | Fly | Fullbright | Flashlight | No Clip
     Touch-first utility panel.
 ]]
@@ -13,7 +13,22 @@ local UIS = game:GetService("UserInputService")
 local LP = Players.LocalPlayer
 
 if _G.LiviaCleanup then pcall(_G.LiviaCleanup) end
-if CoreGui:FindFirstChild("LiviaPanel") then CoreGui.LiviaPanel:Destroy() end
+
+-- Delta and other executors may expose a hidden GUI container. Prefer it when
+-- available, but keep CoreGui as a safe fallback.
+local guiParent = CoreGui
+if type(gethui) == "function" then
+    local ok, hiddenGui = pcall(gethui)
+    if ok and hiddenGui then guiParent = hiddenGui end
+end
+pcall(function()
+    local oldGui = guiParent:FindFirstChild("LiviaPanel")
+    if oldGui then oldGui:Destroy() end
+end)
+pcall(function()
+    local oldGui = CoreGui:FindFirstChild("LiviaPanel")
+    if oldGui then oldGui:Destroy() end
+end)
 
 -- ==========================================
 -- STATE
@@ -304,6 +319,33 @@ local function applyChange(key, state)
     end
 end
 
+local function getFlyInput(hum, camera)
+    -- Humanoid.MoveDirection supports the default mobile thumbstick.
+    local move = hum.MoveDirection
+    if move.Magnitude < 0.05 then
+        -- PlatformStand can suppress normal humanoid movement on some games.
+        -- Read keyboard input directly as a fallback for desktop controls.
+        local look = camera.CFrame.LookVector
+        local right = camera.CFrame.RightVector
+        local forwardFlat = Vector3.new(look.X, 0, look.Z)
+        local rightFlat = Vector3.new(right.X, 0, right.Z)
+        if forwardFlat.Magnitude > 0 then forwardFlat = forwardFlat.Unit end
+        if rightFlat.Magnitude > 0 then rightFlat = rightFlat.Unit end
+
+        local keyboard = Vector3.zero
+        if UIS:IsKeyDown(Enum.KeyCode.W) or UIS:IsKeyDown(Enum.KeyCode.Up) then keyboard += forwardFlat end
+        if UIS:IsKeyDown(Enum.KeyCode.S) or UIS:IsKeyDown(Enum.KeyCode.Down) then keyboard -= forwardFlat end
+        if UIS:IsKeyDown(Enum.KeyCode.D) or UIS:IsKeyDown(Enum.KeyCode.Right) then keyboard += rightFlat end
+        if UIS:IsKeyDown(Enum.KeyCode.A) or UIS:IsKeyDown(Enum.KeyCode.Left) then keyboard -= rightFlat end
+        if keyboard.Magnitude > 0 then move = keyboard.Unit end
+    end
+
+    local vertical = 0
+    if UIS:IsKeyDown(Enum.KeyCode.Space) or hum.Jump then vertical += 1 end
+    if UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.C) then vertical -= 1 end
+    return move, math.clamp(vertical, -1, 1)
+end
+
 conns[#conns + 1] = RunService.Heartbeat:Connect(function()
     local _, hum, hrp = getChar()
     if not hum or not hrp then return end
@@ -333,13 +375,8 @@ conns[#conns + 1] = RunService.Heartbeat:Connect(function()
             flat = flat.Unit
             bg.CFrame = CFrame.lookAt(hrp.Position, hrp.Position + flat)
         end
-        local dir = hum.MoveDirection
-        local vel = dir * V.Fly
-        if dir.Magnitude > 0 and flat.Magnitude > 0 then
-            local forward = dir:Dot(flat)
-            vel = vel + Vector3.new(0, look.Y * forward * V.Fly, 0)
-        end
-        bv.Velocity = vel
+        local moveDir, vertical = getFlyInput(hum, cam)
+        bv.Velocity = moveDir * V.Fly + Vector3.new(0, vertical * V.Fly, 0)
     end
 
 end)
@@ -408,7 +445,7 @@ end)
 
 conns[#conns + 1] = UIS.InputEnded:Connect(function(i)
     if not drag.active then return end
-    if i == drag.input or (isPress(i) and i.UserInputType == drag.input.UserInputType) then
+    if i == drag.input then
         local tap = (not drag.moved) and drag.onTap
         drag = {active = false}
         if tap then tap() end
@@ -420,14 +457,16 @@ end)
 -- ==========================================
 local cleanup
 
-local sg = Instance.new("ScreenGui", CoreGui)
+local sg = Instance.new("ScreenGui")
 sg.Name = "LiviaPanel"
 sg.ResetOnSpawn = false
+sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+sg.Parent = guiParent
 
 local Main = Instance.new("Frame", sg)
 local initialViewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 600)
-local panelWidth = math.clamp(initialViewport.X - 24, 220, 320)
-local panelHeight = math.clamp(initialViewport.Y - 32, 300, 440)
+local panelWidth = math.clamp(initialViewport.X - 24, 220, 360)
+local panelHeight = math.clamp(initialViewport.Y - 36, 260, 480)
 Main.Size = UDim2.fromOffset(panelWidth, panelHeight)
 Main.AnchorPoint = Vector2.new(0.5, 0.5)
 Main.Position = UDim2.fromScale(0.5, 0.5)
@@ -438,7 +477,7 @@ corner(Main, 12)
 stroke(Main)
 
 local Header = Instance.new("Frame", Main)
-Header.Size = UDim2.new(1, 0, 0, 48)
+Header.Size = UDim2.new(1, 0, 0, 54)
 Header.BackgroundColor3 = T.Panel
 Header.BorderSizePixel = 0
 corner(Header, 12)
@@ -464,8 +503,8 @@ line.BackgroundColor3 = T.Accent
 line.BorderSizePixel = 0
 
 local Logo = Instance.new("Frame", Header)
-Logo.Size = UDim2.new(0, 28, 0, 28)
-Logo.Position = UDim2.new(0, 10, 0, 10)
+Logo.Size = UDim2.new(0, 34, 0, 34)
+Logo.Position = UDim2.new(0, 11, 0, 10)
 Logo.BackgroundColor3 = T.Accent
 Logo.BorderSizePixel = 0
 corner(Logo, 11)
@@ -478,24 +517,24 @@ LogoText.Size = UDim2.new(1, 0, 1, 0)
 LogoText.BackgroundTransparency = 1
 LogoText.Text = "L"
 LogoText.Font = Enum.Font.GothamBlack
-LogoText.TextSize = 16
+LogoText.TextSize = 18
 LogoText.TextColor3 = T.Text
 
 local Title = Instance.new("TextLabel", Header)
-Title.Size = UDim2.new(1, -112, 0, 20)
-Title.Position = UDim2.new(0, 46, 0, 6)
+Title.Size = UDim2.new(1, -142, 0, 22)
+Title.Position = UDim2.new(0, 54, 0, 7)
 Title.BackgroundTransparency = 1
 Title.Text = "LIVIA PANEL"
 Title.Font = Enum.Font.GothamBold
-Title.TextSize = 13
+Title.TextSize = 14
 Title.TextColor3 = T.Text
 Title.TextXAlignment = Enum.TextXAlignment.Left
 
 local Subtitle = Instance.new("TextLabel", Header)
-Subtitle.Size = UDim2.new(1, -112, 0, 12)
-Subtitle.Position = UDim2.new(0, 46, 0, 27)
+Subtitle.Size = UDim2.new(1, -142, 0, 13)
+Subtitle.Position = UDim2.new(0, 54, 0, 31)
 Subtitle.BackgroundTransparency = 1
-Subtitle.Text = "MOVEMENT & VISUAL CONTROLS  •  V3.2"
+Subtitle.Text = "MOVEMENT & VISUAL CONTROLS  •  V3.3"
 Subtitle.Font = Enum.Font.GothamMedium
 Subtitle.TextSize = 8
 Subtitle.TextColor3 = T.Muted
@@ -503,8 +542,8 @@ Subtitle.TextXAlignment = Enum.TextXAlignment.Left
 
 local function headBtn(x, txt, col)
     local b = Instance.new("TextButton", Header)
-    b.Size = UDim2.new(0, 26, 0, 26)
-    b.Position = UDim2.new(1, x - 2, 0.5, -13)
+    b.Size = UDim2.new(0, 28, 0, 28)
+    b.Position = UDim2.new(1, x - 2, 0.5, -14)
     b.BackgroundColor3 = col
     b.Text = txt
     b.Font = Enum.Font.GothamBold
@@ -514,8 +553,8 @@ local function headBtn(x, txt, col)
     corner(b, 8)
     return b
 end
-local CloseBtn = headBtn(-34, "×", T.Red)
-local MinBtn = headBtn(-66, "−", T.Input)
+local CloseBtn = headBtn(-38, "×", T.Red)
+local MinBtn = headBtn(-74, "−", T.Input)
 
 local OpenBtn = Instance.new("TextButton", sg)
 OpenBtn.Size = UDim2.new(0, 40, 0, 40)
@@ -534,8 +573,8 @@ bindDrag(OpenBtn, OpenBtn, function() Main.Visible = true OpenBtn.Visible = fals
 bindDrag(CloseBtn, Main, function() cleanup() end)
 
 local Body = Instance.new("ScrollingFrame", Main)
-Body.Size = UDim2.new(1, 0, 1, -48)
-Body.Position = UDim2.new(0, 0, 0, 48)
+Body.Size = UDim2.new(1, 0, 1, -54)
+Body.Position = UDim2.new(0, 0, 0, 54)
 Body.BackgroundTransparency = 1
 Body.BorderSizePixel = 0
 Body.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -545,17 +584,17 @@ Body.ScrollBarThickness = 2
 Body.ScrollBarImageColor3 = T.Accent
 Body.Active = true
 local pad = Instance.new("UIPadding", Body)
-pad.PaddingTop = UDim.new(0, 10)
-pad.PaddingBottom = UDim.new(0, 10)
-pad.PaddingLeft = UDim.new(0, 9)
-pad.PaddingRight = UDim.new(0, 9)
+pad.PaddingTop = UDim.new(0, 12)
+pad.PaddingBottom = UDim.new(0, 12)
+pad.PaddingLeft = UDim.new(0, 10)
+pad.PaddingRight = UDim.new(0, 10)
 local list = Instance.new("UIListLayout", Body)
-list.Padding = UDim.new(0, 7)
+list.Padding = UDim.new(0, 8)
 list.SortOrder = Enum.SortOrder.LayoutOrder
 
 local function createRow(label, key, hasValue)
     local row = Instance.new("Frame", Body)
-    row.Size = UDim2.new(1, 0, 0, 42)
+    row.Size = UDim2.new(1, 0, 0, 46)
     row.BackgroundColor3 = T.Card
     row.ClipsDescendants = true
     corner(row, 10)
@@ -567,20 +606,20 @@ local function createRow(label, key, hasValue)
     lb.BackgroundTransparency = 1
     lb.Text = label
     lb.Font = Enum.Font.GothamBold
-    lb.TextSize = 12
+    lb.TextSize = 13
     lb.TextColor3 = T.Text
     lb.TextXAlignment = Enum.TextXAlignment.Left
     lb.TextYAlignment = Enum.TextYAlignment.Center
 
     if hasValue then
         local box = Instance.new("TextBox", row)
-        box.Size = UDim2.new(0, 46, 0, 28)
-        box.Position = UDim2.new(1, -112, 0.5, -14)
+        box.Size = UDim2.new(0, 50, 0, 30)
+        box.Position = UDim2.new(1, -120, 0.5, -15)
         box.BackgroundColor3 = T.Input
         local valueKey = key == "Flashlight" and "FlashlightBrightness" or key
         box.Text = tostring(V[valueKey])
         box.Font = Enum.Font.GothamBold
-        box.TextSize = 12
+        box.TextSize = 13
         box.TextColor3 = T.Text
         box.ClearTextOnFocus = false
         corner(box, 9)
@@ -604,8 +643,8 @@ local function createRow(label, key, hasValue)
     end
 
     local btn = Instance.new("TextButton", row)
-    btn.Size = UDim2.new(0, 54, 0, 28)
-    btn.Position = UDim2.new(1, -62, 0.5, -14)
+    btn.Size = UDim2.new(0, 58, 0, 30)
+    btn.Position = UDim2.new(1, -66, 0.5, -15)
     btn.BackgroundColor3 = T.Off
     btn.Text = "OFF"
     btn.Font = Enum.Font.GothamBold
