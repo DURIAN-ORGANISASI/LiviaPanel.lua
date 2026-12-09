@@ -23,7 +23,7 @@ local S = {
     Fullbright = false, Flashlight = false, NoClip = false,
 }
 local V = {
-    Speed = 50, Jump = 100, Fly = 60,
+    Speed = 20, Jump = 100, Fly = 20,
     Fullbright = 5,
     FlashlightBrightness = 5,
 }
@@ -308,6 +308,11 @@ conns[#conns + 1] = RunService.Heartbeat:Connect(function()
     local _, hum, hrp = getChar()
     if not hum or not hrp then return end
 
+    -- Keep enabled movement values applied while the game changes character properties.
+    -- Saved originals are captured only on the first enable and remain intact until disable.
+    if S.Speed then applyMovement("Speed", true) end
+    if S.Jump then applyMovement("Jump", true) end
+
     if S.Fly then
         local cam = workspace.CurrentCamera
         if not bv or bv.Parent ~= hrp then
@@ -421,8 +426,8 @@ sg.ResetOnSpawn = false
 
 local Main = Instance.new("Frame", sg)
 local initialViewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 600)
-local panelWidth = math.clamp(initialViewport.X - 28, 210, 232)
-local panelHeight = math.clamp(initialViewport.Y - 36, 252, 266)
+local panelWidth = math.clamp(initialViewport.X - 24, 220, 320)
+local panelHeight = math.clamp(initialViewport.Y - 32, 300, 440)
 Main.Size = UDim2.fromOffset(panelWidth, panelHeight)
 Main.AnchorPoint = Vector2.new(0.5, 0.5)
 Main.Position = UDim2.fromScale(0.5, 0.5)
@@ -433,7 +438,7 @@ corner(Main, 12)
 stroke(Main)
 
 local Header = Instance.new("Frame", Main)
-Header.Size = UDim2.new(1, 0, 0, 38)
+Header.Size = UDim2.new(1, 0, 0, 48)
 Header.BackgroundColor3 = T.Panel
 Header.BorderSizePixel = 0
 corner(Header, 12)
@@ -459,8 +464,8 @@ line.BackgroundColor3 = T.Accent
 line.BorderSizePixel = 0
 
 local Logo = Instance.new("Frame", Header)
-Logo.Size = UDim2.new(0, 22, 0, 22)
-Logo.Position = UDim2.new(0, 8, 0, 8)
+Logo.Size = UDim2.new(0, 28, 0, 28)
+Logo.Position = UDim2.new(0, 10, 0, 10)
 Logo.BackgroundColor3 = T.Accent
 Logo.BorderSizePixel = 0
 corner(Logo, 11)
@@ -477,29 +482,29 @@ LogoText.TextSize = 16
 LogoText.TextColor3 = T.Text
 
 local Title = Instance.new("TextLabel", Header)
-Title.Size = UDim2.new(1, -104, 0, 18)
-Title.Position = UDim2.new(0, 38, 0, 2)
+Title.Size = UDim2.new(1, -112, 0, 20)
+Title.Position = UDim2.new(0, 46, 0, 6)
 Title.BackgroundTransparency = 1
 Title.Text = "LIVIA PANEL"
 Title.Font = Enum.Font.GothamBold
-Title.TextSize = 11
+Title.TextSize = 13
 Title.TextColor3 = T.Text
 Title.TextXAlignment = Enum.TextXAlignment.Left
 
 local Subtitle = Instance.new("TextLabel", Header)
-Subtitle.Size = UDim2.new(1, -104, 0, 10)
-Subtitle.Position = UDim2.new(0, 38, 0, 20)
+Subtitle.Size = UDim2.new(1, -112, 0, 12)
+Subtitle.Position = UDim2.new(0, 46, 0, 27)
 Subtitle.BackgroundTransparency = 1
-Subtitle.Text = "COMPACT PANEL  •  V3.1"
+Subtitle.Text = "MOVEMENT & VISUAL CONTROLS  •  V3.2"
 Subtitle.Font = Enum.Font.GothamMedium
-Subtitle.TextSize = 7
+Subtitle.TextSize = 8
 Subtitle.TextColor3 = T.Muted
 Subtitle.TextXAlignment = Enum.TextXAlignment.Left
 
 local function headBtn(x, txt, col)
     local b = Instance.new("TextButton", Header)
-    b.Size = UDim2.new(0, 22, 0, 22)
-    b.Position = UDim2.new(1, x, 0.5, -11)
+    b.Size = UDim2.new(0, 26, 0, 26)
+    b.Position = UDim2.new(1, x - 2, 0.5, -13)
     b.BackgroundColor3 = col
     b.Text = txt
     b.Font = Enum.Font.GothamBold
@@ -509,8 +514,8 @@ local function headBtn(x, txt, col)
     corner(b, 8)
     return b
 end
-local CloseBtn = headBtn(-28, "X", T.Red)
-local MinBtn = headBtn(-54, "-", T.Input)
+local CloseBtn = headBtn(-34, "×", T.Red)
+local MinBtn = headBtn(-66, "−", T.Input)
 
 local OpenBtn = Instance.new("TextButton", sg)
 OpenBtn.Size = UDim2.new(0, 40, 0, 40)
@@ -529,8 +534,8 @@ bindDrag(OpenBtn, OpenBtn, function() Main.Visible = true OpenBtn.Visible = fals
 bindDrag(CloseBtn, Main, function() cleanup() end)
 
 local Body = Instance.new("ScrollingFrame", Main)
-Body.Size = UDim2.new(1, 0, 1, -38)
-Body.Position = UDim2.new(0, 0, 0, 38)
+Body.Size = UDim2.new(1, 0, 1, -48)
+Body.Position = UDim2.new(0, 0, 0, 48)
 Body.BackgroundTransparency = 1
 Body.BorderSizePixel = 0
 Body.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -540,45 +545,46 @@ Body.ScrollBarThickness = 2
 Body.ScrollBarImageColor3 = T.Accent
 Body.Active = true
 local pad = Instance.new("UIPadding", Body)
-pad.PaddingTop = UDim.new(0, 6)
-pad.PaddingBottom = UDim.new(0, 6)
-pad.PaddingLeft = UDim.new(0, 6)
-pad.PaddingRight = UDim.new(0, 6)
+pad.PaddingTop = UDim.new(0, 10)
+pad.PaddingBottom = UDim.new(0, 10)
+pad.PaddingLeft = UDim.new(0, 9)
+pad.PaddingRight = UDim.new(0, 9)
 local list = Instance.new("UIListLayout", Body)
-list.Padding = UDim.new(0, 4)
+list.Padding = UDim.new(0, 7)
 list.SortOrder = Enum.SortOrder.LayoutOrder
 
 local function createRow(label, key, hasValue)
     local row = Instance.new("Frame", Body)
-    row.Size = UDim2.new(1, 0, 0, 30)
+    row.Size = UDim2.new(1, 0, 0, 42)
     row.BackgroundColor3 = T.Card
     row.ClipsDescendants = true
-    corner(row, 8)
+    corner(row, 10)
     stroke(row)
 
     local lb = Instance.new("TextLabel", row)
-    lb.Size = UDim2.new(1, hasValue and -103 or -60, 1, 0)
-    lb.Position = UDim2.new(0, 9, 0, 0)
+    lb.Size = UDim2.new(1, hasValue and -126 or -76, 1, 0)
+    lb.Position = UDim2.new(0, 12, 0, 0)
     lb.BackgroundTransparency = 1
     lb.Text = label
     lb.Font = Enum.Font.GothamBold
-    lb.TextSize = 10
+    lb.TextSize = 12
     lb.TextColor3 = T.Text
     lb.TextXAlignment = Enum.TextXAlignment.Left
     lb.TextYAlignment = Enum.TextYAlignment.Center
 
     if hasValue then
         local box = Instance.new("TextBox", row)
-        box.Size = UDim2.new(0, 34, 0, 20)
-        box.Position = UDim2.new(1, -87, 0.5, -10)
+        box.Size = UDim2.new(0, 46, 0, 28)
+        box.Position = UDim2.new(1, -112, 0.5, -14)
         box.BackgroundColor3 = T.Input
         local valueKey = key == "Flashlight" and "FlashlightBrightness" or key
         box.Text = tostring(V[valueKey])
         box.Font = Enum.Font.GothamBold
-        box.TextSize = 10
+        box.TextSize = 12
         box.TextColor3 = T.Text
         box.ClearTextOnFocus = false
-        corner(box, 8)
+        corner(box, 9)
+        stroke(box)
         box.FocusLost:Connect(function()
             local n = tonumber(box.Text)
             local isFlashlight = key == "Flashlight"
@@ -598,15 +604,15 @@ local function createRow(label, key, hasValue)
     end
 
     local btn = Instance.new("TextButton", row)
-    btn.Size = UDim2.new(0, 40, 0, 22)
-    btn.Position = UDim2.new(1, -47, 0.5, -11)
+    btn.Size = UDim2.new(0, 54, 0, 28)
+    btn.Position = UDim2.new(1, -62, 0.5, -14)
     btn.BackgroundColor3 = T.Off
     btn.Text = "OFF"
     btn.Font = Enum.Font.GothamBold
-    btn.TextSize = 9
+    btn.TextSize = 10
     btn.TextColor3 = T.Text
     btn.AutoButtonColor = false
-    corner(btn, 8)
+    corner(btn, 9)
 
     bindDrag(btn, Main, function()
         S[key] = not S[key]
