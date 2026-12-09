@@ -103,6 +103,7 @@ local ghostOriginals = setmetatable({}, {__mode = "k"})
 local ghostHighlight
 local ghostPhase = 0
 local espScanElapsed = 0
+local sg
 local flashlightUpdateConn
 local fullbrightOriginal
 local function getChar()
@@ -621,7 +622,7 @@ end)
 -- ==========================================
 local cleanup
 
-local sg = Instance.new("ScreenGui")
+sg = Instance.new("ScreenGui")
 sg.Name = "LiviaPanel"
 sg.ResetOnSpawn = false
 sg.Enabled = true
