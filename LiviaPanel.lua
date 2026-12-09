@@ -1,5 +1,5 @@
 --[[
-    Livia Panel v3.3
+    Livia Panel v3.4
     Speed | Jump | Fly | Fullbright | Flashlight | No Clip
     Touch-first utility panel.
 ]]
@@ -10,25 +10,41 @@ local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
 local UIS = game:GetService("UserInputService")
-local LP = Players.LocalPlayer
+-- Wait for the local player so PlayerGui is available on slower mobile loads.
+local LP = Players.LocalPlayer or Players.PlayerAdded:Wait()
 
 if _G.LiviaCleanup then pcall(_G.LiviaCleanup) end
 
--- Delta and other executors may expose a hidden GUI container. Prefer it when
--- available, but keep CoreGui as a safe fallback.
-local guiParent = CoreGui
+-- Different Delta builds expose different GUI containers. Try each supported
+-- parent in order instead of assuming gethui() or CoreGui is writable.
+local guiParents = {}
+local function addGuiParent(parent)
+    if parent then
+        for _, existing in ipairs(guiParents) do
+            if existing == parent then return end
+        end
+        guiParents[#guiParents + 1] = parent
+    end
+end
+
 if type(gethui) == "function" then
     local ok, hiddenGui = pcall(gethui)
-    if ok and hiddenGui then guiParent = hiddenGui end
+    if ok then addGuiParent(hiddenGui) end
 end
-pcall(function()
-    local oldGui = guiParent:FindFirstChild("LiviaPanel")
-    if oldGui then oldGui:Destroy() end
-end)
-pcall(function()
-    local oldGui = CoreGui:FindFirstChild("LiviaPanel")
-    if oldGui then oldGui:Destroy() end
-end)
+
+local playerGui = LP:FindFirstChildOfClass("PlayerGui")
+if not playerGui then
+    pcall(function() playerGui = LP:WaitForChild("PlayerGui", 10) end)
+end
+addGuiParent(playerGui)
+addGuiParent(CoreGui)
+
+for _, parent in ipairs(guiParents) do
+    pcall(function()
+        local oldGui = parent:FindFirstChild("LiviaPanel")
+        if oldGui then oldGui:Destroy() end
+    end)
+end
 
 -- ==========================================
 -- STATE
@@ -461,7 +477,21 @@ local sg = Instance.new("ScreenGui")
 sg.Name = "LiviaPanel"
 sg.ResetOnSpawn = false
 sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-sg.Parent = guiParent
+
+local guiAttached = false
+for _, parent in ipairs(guiParents) do
+    local ok = pcall(function() sg.Parent = parent end)
+    if ok and sg.Parent == parent then
+        guiAttached = true
+        break
+    end
+end
+
+if not guiAttached then
+    sg:Destroy()
+    warn("[LiviaPanel] Tidak bisa memasang ScreenGui ke gethui, PlayerGui, atau CoreGui.")
+    return
+end
 
 local Main = Instance.new("Frame", sg)
 local initialViewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 600)
@@ -534,7 +564,7 @@ local Subtitle = Instance.new("TextLabel", Header)
 Subtitle.Size = UDim2.new(1, -142, 0, 13)
 Subtitle.Position = UDim2.new(0, 54, 0, 31)
 Subtitle.BackgroundTransparency = 1
-Subtitle.Text = "MOVEMENT & VISUAL CONTROLS  •  V3.3"
+Subtitle.Text = "MOVEMENT & VISUAL CONTROLS  •  V3.4"
 Subtitle.Font = Enum.Font.GothamMedium
 Subtitle.TextSize = 8
 Subtitle.TextColor3 = T.Muted
